@@ -9,7 +9,6 @@ const ALLOWED_KEY_PATTERNS = [
   /^chengdu:(expenses|config)$/
 ];
 
-
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
@@ -18,6 +17,14 @@ const json = (data, status = 200) =>
       'Cache-Control': 'no-store'
     }
   });
+
+function decodeKey(raw) {
+  try {
+    return decodeURIComponent(raw || '');
+  } catch {
+    return '';
+  }
+}
 
 function isAllowedKey(key) {
   return typeof key === 'string' && ALLOWED_KEY_PATTERNS.some((re) => re.test(key));
@@ -33,12 +40,12 @@ function safeEqual(a, b) {
 }
 
 function isAuthorized(request, env) {
-  if (!env.API_KEY) return true; // 未設定環境變數時維持相容
+  if (!env.API_KEY) return true;
   return safeEqual(request.headers.get('X-API-Key'), env.API_KEY);
 }
 
 export async function onRequestGet({ params, env }) {
-  const key = params.key;
+  const key = decodeKey(params.key);
   if (!isAllowedKey(key)) return json({ error: 'invalid key' }, 400);
 
   const value = await env.SCHEDULE_KV.get(key, { type: 'json' });
@@ -48,7 +55,7 @@ export async function onRequestGet({ params, env }) {
 export async function onRequestPut({ params, request, env }) {
   if (!isAuthorized(request, env)) return json({ error: 'unauthorized' }, 401);
 
-  const key = params.key;
+  const key = decodeKey(params.key);
   if (!isAllowedKey(key)) return json({ error: 'invalid key' }, 400);
 
   const body = await request.json().catch(() => null);
@@ -67,7 +74,7 @@ export async function onRequestPut({ params, request, env }) {
 export async function onRequestDelete({ params, request, env }) {
   if (!isAuthorized(request, env)) return json({ error: 'unauthorized' }, 401);
 
-  const key = params.key;
+  const key = decodeKey(params.key);
   if (!isAllowedKey(key)) return json({ error: 'invalid key' }, 400);
 
   await env.SCHEDULE_KV.delete(key);
