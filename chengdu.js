@@ -569,7 +569,7 @@
                     <button type="button" class="cd-curr-btn active" data-cd-curr="RMB">RMB</button>
                     <button type="button" class="cd-curr-btn" data-cd-curr="HKD">HKD</button>
                   </div>
-                  <input type="number" class="modal-input-field" id="cdExpAmount" step="0.01" min="0" placeholder="0.00（自訂模式可留空自動加總）" style="font-family:var(--font-mono); font-weight:800; height:42px;" />
+                  <input type="number" class="modal-input-field" id="cdExpAmount" step="0.01" min="0" placeholder="0.00" style="font-family:var(--font-mono); font-weight:800; height:42px;" />
                   <button type="button" class="cd-calc-toggle-btn" id="btnCdCalcToggle" title="計算器">${SVG.calc}</button>
                 </div>
                 <div id="cdMobileCalcSlot"></div>
