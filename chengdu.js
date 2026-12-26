@@ -1308,7 +1308,7 @@
           inp.autocomplete = 'off';
           inp.className = 'cd-split-custom-input';
           inp.value = cdForm.customAmounts[id] !== undefined ? cdForm.customAmounts[id] : '';
-          inp.placeholder = '數額/算式';
+          inp.placeholder = '數額／算式';
 
           inp.addEventListener('click', e => e.stopPropagation());
           inp.addEventListener('input', () => {
