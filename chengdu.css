@@ -2,6 +2,18 @@
    成都旅行公數系統 (CHENGDU SPLIT) - V3.5
 ============================================================= */
 
+/* 徹底解決 iOS / 手機版螢幕邊緣安全區與滑到底部回彈露白 */
+html {
+  background-color: var(--bg-dark, #0b1120);
+  color-scheme: dark;
+  height: 100%;
+}
+body {
+  background-color: var(--bg-dark, #0b1120);
+  min-height: 100dvh;
+  overscroll-behavior-x: none;
+}
+
 /* 細緻化 // 裝飾字體 */
 .cd-slash {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
