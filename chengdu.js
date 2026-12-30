@@ -69,7 +69,6 @@
   };
   const fmtCleanNum = n => {
     const v = round2(n || 0);
-    if (Object.is(v, -0)) return '0';
     return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, '');
   };
   const fmtSigned = n => {
@@ -88,19 +87,12 @@
   const isChengduUser = () => !!(typeof state !== 'undefined' && state.currentUser && CHENGDU_IDS.includes(state.currentUser.memberId));
   const isGennadius = () => !!(typeof state !== 'undefined' && state.currentUser && state.currentUser.memberId === 'gennadius');
 
-  // 解析自訂金額或簡易算式（支援 35+12、18*2 及全形符號）
-  function parseAmountExpr(raw) {
-    const str = String(raw ?? '')
-      .trim()
-      .replace(/,/g, '')
-      .replace(/＋/g, '+')
-      .replace(/[－—–]/g, '-')
-      .replace(/[×xX]/g, '*')
-      .replace(/÷/g, '/');
+  function parseCustomExpr(raw) {
+    const str = String(raw ?? '').trim().replace(/,/g, '');
     if (!str) return 0;
     if (!/^[0-9+\-*/().\s]+$/.test(str)) return NaN;
     try {
-      const val = Function('"use strict";return (' + str + ')')();
+      const val = Function(`"use strict"; return (${str});`)();
       if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) return NaN;
       return round2(val);
     } catch {
@@ -355,6 +347,34 @@
   }
 
   // =========================================================================
+  // 手機底部導覽列：毛玻璃滑動膠囊位置同步
+  // =========================================================================
+  function updateBottomNavIndicator(immediate = false, popActive = false) {
+    const nav = document.getElementById('cdMobileBottomNav');
+    const indicator = document.getElementById('cdBottomNavIndicator');
+    if (!nav || !indicator || !nav.classList.contains('active')) return;
+
+    const activeBtn = nav.querySelector(`.cd-bottom-nav-btn[data-cd-tab="${cdActiveTab}"]`);
+    if (!activeBtn || activeBtn.offsetWidth === 0) return;
+
+    if (immediate) indicator.classList.add('no-anim');
+    indicator.style.width = `${activeBtn.offsetWidth}px`;
+    indicator.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
+    indicator.classList.add('ready');
+
+    if (immediate) {
+      indicator.getBoundingClientRect();
+      indicator.classList.remove('no-anim');
+    }
+
+    if (popActive) {
+      activeBtn.classList.remove('pop-anim');
+      void activeBtn.offsetWidth;
+      activeBtn.classList.add('pop-anim');
+    }
+  }
+
+  // =========================================================================
   // 動態建立 DOM
   // =========================================================================
   function injectChengduDOM() {
@@ -498,7 +518,7 @@
           </div>
         </div>
 
-        <!-- Tab 3: 還款（上方本人待結清單） -->
+        <!-- Tab 3: 還款 -->
         <div class="cd-view-pane" id="cdViewRepayments">
           <div class="cd-card cd-my-repay-card" id="cdMyRepaySummaryCard">
             <div class="cd-card-header">
@@ -537,6 +557,7 @@
     bNav.className = 'cd-mobile-bottom-nav';
     bNav.id = 'cdMobileBottomNav';
     bNav.innerHTML = `
+      <div class="cd-bottom-nav-indicator" id="cdBottomNavIndicator" aria-hidden="true"></div>
       <button class="cd-bottom-nav-btn active" data-cd-tab="overview">${SVG.overview}<span>總覽</span></button>
       <button class="cd-bottom-nav-btn" data-cd-tab="expenses">${SVG.list}<span>明細</span></button>
       <button class="cd-bottom-nav-btn" data-cd-tab="repayments">${SVG.repay}<span>還款</span></button>
@@ -770,6 +791,7 @@
     renderMyRepaySummary();
     renderRepayments();
     if (isAdmin) renderLogs();
+    requestAnimationFrame(() => updateBottomNavIndicator(false, false));
   }
 
   function renderPersonalAndTeam() {
@@ -1307,40 +1329,33 @@
           inp.inputMode = 'decimal';
           inp.autocomplete = 'off';
           inp.className = 'cd-split-custom-input';
-          inp.value = cdForm.customAmounts[id] !== undefined ? cdForm.customAmounts[id] : '';
-          inp.placeholder = '數額／算式';
-
+          inp.value = isSel && cdForm.customAmounts[id] !== undefined ? cdForm.customAmounts[id] : '';
+          inp.placeholder = '0.00';
           inp.addEventListener('click', e => e.stopPropagation());
           inp.addEventListener('input', () => {
             const raw = inp.value;
             cdForm.customAmounts[id] = raw;
-            const parsed = parseAmountExpr(raw);
-
-            if (raw.trim() === '') {
-              delete cdForm.customAmounts[id];
+            const parsed = parseCustomExpr(raw);
+            const hasVal = raw.trim() !== '' && (Number.isNaN(parsed) || parsed > 0);
+            if (hasVal && !cdForm.selectedIds.includes(id)) {
+              cdForm.selectedIds.push(id);
+              tile.classList.add('selected');
+            } else if (!hasVal && cdForm.selectedIds.includes(id)) {
               cdForm.selectedIds = cdForm.selectedIds.filter(x => x !== id);
               tile.classList.remove('selected');
-            } else if (!Number.isNaN(parsed) && parsed > 0) {
-              if (!cdForm.selectedIds.includes(id)) cdForm.selectedIds.push(id);
-              tile.classList.add('selected');
             }
             updateSplitStatusBar();
           });
-
-          // 失焦時把簡易算式（如 35+12）自動整理為計算結果
           inp.addEventListener('blur', () => {
             const raw = inp.value.trim();
             if (!raw) return;
-            const parsed = parseAmountExpr(raw);
-            if (!Number.isNaN(parsed) && /[+\-*/＋－×xX÷]/.test(raw)) {
-              const clean = parsed > 0 ? fmtCleanNum(parsed) : '';
-              inp.value = clean;
-              if (clean) cdForm.customAmounts[id] = clean;
-              else delete cdForm.customAmounts[id];
+            const parsed = parseCustomExpr(raw);
+            if (!Number.isNaN(parsed) && /[+\-*/()]/.test(raw)) {
+              inp.value = parsed > 0 ? fmtCleanNum(parsed) : '';
+              cdForm.customAmounts[id] = inp.value;
               updateSplitStatusBar();
             }
           });
-
           tile.appendChild(inp);
         } else {
           const amtSpan = document.createElement('span');
@@ -1349,22 +1364,27 @@
         }
 
         tile.addEventListener('click', () => {
+          if (cdForm.splitMode === 'custom') {
+            const inp = tile.querySelector('.cd-split-custom-input');
+            const currentlySel = cdForm.selectedIds.includes(id);
+            if (currentlySel) {
+              cdForm.selectedIds = cdForm.selectedIds.filter(x => x !== id);
+              delete cdForm.customAmounts[id];
+              tile.classList.remove('selected');
+              if (inp) inp.value = '';
+            } else {
+              cdForm.selectedIds.push(id);
+              tile.classList.add('selected');
+              if (inp) inp.focus();
+            }
+            updateSplitStatusBar();
+            return;
+          }
+
           const nowSel = !cdForm.selectedIds.includes(id);
           if (nowSel) cdForm.selectedIds.push(id);
           else cdForm.selectedIds = cdForm.selectedIds.filter(x => x !== id);
-
           tile.classList.toggle('selected', nowSel);
-          if (cdForm.splitMode === 'custom') {
-            const inp = tile.querySelector('.cd-split-custom-input');
-            if (inp) {
-              if (!nowSel) {
-                inp.value = '';
-                delete cdForm.customAmounts[id];
-              } else {
-                inp.focus();
-              }
-            }
-          }
           updateSplitStatusBar();
         });
 
@@ -1377,16 +1397,16 @@
 
   function updateSplitStatusBar() {
     const bar = document.getElementById('cdSplitStatusBar');
-    const amtEl = document.getElementById('cdExpAmount');
-    if (!bar || !amtEl) return;
+    const totalInput = document.getElementById('cdExpAmount');
+    if (!bar || !totalInput) return;
 
     if (cdForm.splitMode === 'equal') {
-      const total = round2(Number(amtEl.value) || 0);
+      const total = round2(Number(totalInput.value) || 0);
       const n = cdForm.selectedIds.length;
       const per = n > 0 ? round2(total / n) : 0;
       document.querySelectorAll('#cdExpSplitGroups .cd-split-tile').forEach(tile => {
-        const amtElTile = tile.querySelector('.cd-split-tile-amt');
-        if (amtElTile) amtElTile.textContent = tile.classList.contains('selected') && total > 0 ? fmtMoney(per) : '';
+        const amtEl = tile.querySelector('.cd-split-tile-amt');
+        if (amtEl) amtEl.textContent = tile.classList.contains('selected') && total > 0 ? fmtMoney(per) : '';
       });
       if (n === 0) {
         bar.className = 'cd-split-status-bar warn';
@@ -1398,60 +1418,58 @@
       return;
     }
 
-    // 自訂金額模式：計算所有成員算式加總
+    // 自訂金額模式：支援免填總額自動加總 + 簡易算式
     let sum = 0;
-    let activeCount = 0;
+    let validCount = 0;
     let hasInvalid = false;
 
     CHENGDU_IDS.forEach(id => {
       const raw = String(cdForm.customAmounts[id] ?? '').trim();
       if (!raw) return;
-      const val = parseAmountExpr(raw);
-      if (Number.isNaN(val)) {
+      const v = parseCustomExpr(raw);
+      if (Number.isNaN(v)) {
         hasInvalid = true;
-      } else if (val > 0) {
-        sum = round2(sum + val);
-        activeCount++;
+      } else if (v > 0) {
+        sum = round2(sum + v);
+        validCount++;
       }
     });
 
     if (hasInvalid) {
       bar.className = 'cd-split-status-bar warn';
-      bar.innerHTML = '<span>算式格式有誤，請檢查（例：35+12）</span>';
+      bar.innerHTML = '<span>算式格式有誤</span><span>請檢查輸入</span>';
       return;
     }
 
-    // 模式 A：免填總額 → 自動把各人金額相加並即時回填至總金額欄
-    if (cdForm.totalAutoSynced || amtEl.value.trim() === '') {
+    if (cdForm.totalAutoSynced || String(totalInput.value || '').trim() === '') {
       cdForm.totalAutoSynced = true;
-      amtEl.value = sum > 0 ? fmtCleanNum(sum) : '';
-      bar.className = 'cd-split-status-bar auto';
-      bar.innerHTML = `<span>自動加總 · 合計 ${cdForm.currency} ${fmtMoney(sum)}</span><span>${activeCount} 人</span>`;
+      totalInput.value = sum > 0 ? fmtCleanNum(sum) : '';
+      if (sum > 0) {
+        bar.className = 'cd-split-status-bar auto';
+        bar.innerHTML = `<span>自動加總 ${cdForm.currency} ${fmtMoney(sum)}</span><span>${validCount} 人</span>`;
+      } else {
+        bar.className = 'cd-split-status-bar auto';
+        bar.innerHTML = '<span>已分配 0.00</span><span>0 人</span>';
+      }
       return;
     }
 
-    // 模式 B：使用者已手動填寫收據總額 → 保留差額提示並提供一鍵套用加總
-    const total = round2(Number(amtEl.value) || 0);
+    const total = round2(Number(totalInput.value) || 0);
     const diff = round2(total - sum);
-    const ok = activeCount > 0 && total > 0 && Math.abs(diff) <= 0.01;
-
+    const ok = validCount > 0 && total > 0 && Math.abs(diff) <= 0.01;
+    bar.className = 'cd-split-status-bar ' + (ok ? 'ok' : 'warn');
     if (ok) {
-      bar.className = 'cd-split-status-bar ok';
       bar.innerHTML = `<span>已分配 ${fmtMoney(sum)} / ${fmtMoney(total)}</span><span>符合</span>`;
     } else {
-      bar.className = 'cd-split-status-bar warn';
       bar.innerHTML = `
         <span>已分配 ${fmtMoney(sum)} / ${fmtMoney(total)}（差額 ${fmtSigned(diff)}）</span>
-        ${sum > 0 ? `<button type="button" class="cd-apply-sum-btn" id="btnCdApplyAutoSum">套用加總 ${fmtCleanNum(sum)}</button>` : ''}
+        ${sum > 0 ? `<button type="button" class="cd-apply-sum-btn" id="btnCdApplyCustomSum">套用 ${fmtCleanNum(sum)}</button>` : ''}
       `;
-      const applyBtn = document.getElementById('btnCdApplyAutoSum');
-      if (applyBtn) {
-        applyBtn.addEventListener('click', () => {
-          cdForm.totalAutoSynced = true;
-          amtEl.value = fmtCleanNum(sum);
-          updateSplitStatusBar();
-        });
-      }
+      document.getElementById('btnCdApplyCustomSum')?.addEventListener('click', () => {
+        cdForm.totalAutoSynced = true;
+        totalInput.value = fmtCleanNum(sum);
+        updateSplitStatusBar();
+      });
     }
   }
 
@@ -1477,10 +1495,7 @@
       cdForm.payerId = exp.payerId;
       cdForm.splitMode = exp.splitMode || 'equal';
       cdForm.selectedIds = Object.keys(exp.splits || {}).filter(id => exp.splits[id] > 0);
-      cdForm.customAmounts = {};
-      Object.entries(exp.splits || {}).forEach(([id, v]) => {
-        if (Number(v) > 0) cdForm.customAmounts[id] = fmtCleanNum(v);
-      });
+      cdForm.customAmounts = { ...(exp.splits || {}) };
       cdForm.totalAutoSynced = false;
     } else {
       document.getElementById('cdExpModalTitle').textContent = '新增賬單';
@@ -1506,11 +1521,10 @@
 
   async function saveExpense() {
     const title = document.getElementById('cdExpTitle').value.trim();
-    const amtEl = document.getElementById('cdExpAmount');
     if (!title) { showToast('請輸入項目名稱'); return; }
 
     const splits = {};
-    let amount = round2(Number(amtEl.value) || 0);
+    let amount = round2(Number(document.getElementById('cdExpAmount').value) || 0);
 
     if (cdForm.splitMode === 'equal') {
       if (amount <= 0) { showToast('請輸入大於 0 的金額'); return; }
@@ -1527,25 +1541,16 @@
       for (const id of CHENGDU_IDS) {
         const raw = String(cdForm.customAmounts[id] ?? '').trim();
         if (!raw) continue;
-        const val = parseAmountExpr(raw);
-        if (Number.isNaN(val)) {
-          showToast(`${getMemberName(id)} 的金額算式格式有誤`);
-          return;
-        }
-        if (val > 0) {
-          splits[id] = val;
-          sum = round2(sum + val);
-        }
+        const v = parseCustomExpr(raw);
+        if (Number.isNaN(v)) { showToast('自訂金額算式格式有誤'); return; }
+        if (v > 0) { splits[id] = v; sum = round2(sum + v); }
       }
-      if (Object.keys(splits).length === 0 || sum <= 0) {
-        showToast('請輸入至少一位成員的分攤金額');
-        return;
-      }
-      if (cdForm.totalAutoSynced || amtEl.value.trim() === '') {
+      if (sum <= 0) { showToast('請輸入至少一位成員的分攤金額'); return; }
+      if (cdForm.totalAutoSynced || amount <= 0) {
         amount = sum;
-        amtEl.value = fmtCleanNum(sum);
+        document.getElementById('cdExpAmount').value = fmtCleanNum(sum);
       } else if (Math.abs(round2(amount - sum)) > 0.01) {
-        showToast('自訂金額總和需等於總金額（或點「套用加總」）');
+        showToast('自訂金額總和需等於總金額');
         return;
       }
     }
@@ -1689,6 +1694,7 @@
   // =========================================================================
   function switchCdTab(tab) {
     if (tab === 'logs' && !isGennadius()) tab = 'overview';
+    const changed = cdActiveTab !== tab;
     cdActiveTab = tab;
     const map = { overview: 'cdViewOverview', expenses: 'cdViewExpenses', repayments: 'cdViewRepayments', logs: 'cdViewLogs' };
     Object.entries(map).forEach(([k, id]) => {
@@ -1697,6 +1703,7 @@
     });
     document.querySelectorAll('[data-cd-tab]').forEach(b => b.classList.toggle('active', b.dataset.cdTab === tab));
     document.querySelectorAll('[data-cd-nav]').forEach(b => b.classList.toggle('active', b.dataset.cdNav === tab));
+    updateBottomNavIndicator(false, changed);
     renderAll();
   }
 
@@ -1730,6 +1737,7 @@
         if (sub) sub.innerHTML = '<span class="cd-slash">//</span> 成都公數';
         syncMobileTopToolsForChengdu();
         renderAll();
+        requestAnimationFrame(() => updateBottomNavIndicator(true, false));
       } else {
         if (cdWs) cdWs.style.display = 'none';
         if (cdSidebar) cdSidebar.style.display = 'none';
@@ -1747,6 +1755,7 @@
         origSyncMobile();
         syncMobileTopToolsForChengdu();
         syncCalcPlacement();
+        requestAnimationFrame(() => updateBottomNavIndicator(true, false));
       };
     }
 
@@ -1867,7 +1876,7 @@
     });
 
     document.getElementById('cdExpAmount')?.addEventListener('input', e => {
-      cdForm.totalAutoSynced = e.target.value.trim() === '';
+      cdForm.totalAutoSynced = String(e.target.value || '').trim() === '';
       updateSplitStatusBar();
     });
 
@@ -1940,6 +1949,9 @@
       cdForm.splitMode = 'custom';
       document.getElementById('btnCdSplitCustom').classList.add('active');
       document.getElementById('btnCdSplitEqual').classList.remove('active');
+      if (String(document.getElementById('cdExpAmount')?.value || '').trim() === '') {
+        cdForm.totalAutoSynced = true;
+      }
       renderSplitGroups();
     });
 
@@ -1981,6 +1993,7 @@
       syncMobileTopToolsForChengdu();
       syncCalcPlacement();
       updatePayerCollapsedBar();
+      updateBottomNavIndicator(true, false);
     });
   }
 
