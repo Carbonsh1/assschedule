@@ -87,6 +87,36 @@
   const isChengduUser = () => !!(typeof state !== 'undefined' && state.currentUser && CHENGDU_IDS.includes(state.currentUser.memberId));
   const isGennadius = () => !!(typeof state !== 'undefined' && state.currentUser && state.currentUser.memberId === 'gennadius');
 
+  // 自動同步 iOS Safari 狀態列、底部安全區與回彈底色，消除邊緣露白
+  function syncMobileChromeTheme() {
+    const fallbackBg = '#0b1120';
+    let bg = fallbackBg;
+    try {
+      const bodyBg = getComputedStyle(document.body).backgroundColor;
+      if (bodyBg && bodyBg !== 'rgba(0, 0, 0, 0)' && bodyBg !== 'transparent' && bodyBg !== 'rgb(255, 255, 255)') {
+        bg = bodyBg;
+      }
+    } catch {}
+
+    document.documentElement.style.backgroundColor = bg;
+
+    let metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (!metaTheme) {
+      metaTheme = document.createElement('meta');
+      metaTheme.name = 'theme-color';
+      document.head.appendChild(metaTheme);
+    }
+    metaTheme.content = bg;
+
+    let metaBar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (!metaBar) {
+      metaBar = document.createElement('meta');
+      metaBar.name = 'apple-mobile-web-app-status-bar-style';
+      document.head.appendChild(metaBar);
+    }
+    metaBar.content = 'black-translucent';
+  }
+
   function parseCustomExpr(raw) {
     const str = String(raw ?? '').trim().replace(/,/g, '');
     if (!str) return 0;
@@ -1735,6 +1765,7 @@
         if (netPill) netPill.classList.add('active');
         const sub = document.getElementById('txtBrandSub');
         if (sub) sub.innerHTML = '<span class="cd-slash">//</span> 成都公數';
+        syncMobileChromeTheme();
         syncMobileTopToolsForChengdu();
         renderAll();
         requestAnimationFrame(() => updateBottomNavIndicator(true, false));
@@ -2002,6 +2033,7 @@
   // =========================================================================
   window.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
+      syncMobileChromeTheme();
       loadCdLocal();
       injectChengduDOM();
       patchHostSystem();
