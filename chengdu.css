@@ -392,7 +392,6 @@
   animation: cdCardIn 0.24s ease backwards;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
-/* 本人應收卡片高亮 */
 .cd-settle-card.is-my-receive {
   border-color: rgba(74, 222, 128, 0.55);
   background: linear-gradient(145deg, rgba(74, 222, 128, 0.08), rgba(15, 23, 42, 0.55));
@@ -445,7 +444,6 @@
   touch-action: manipulation;
 }
 .cd-settle-row:hover { background: rgba(56, 189, 248, 0.1); }
-/* 本人應付列置頂高亮 */
 .cd-settle-row.is-my-pay {
   background: rgba(251, 113, 133, 0.12);
   box-shadow: inset 3px 0 0 #fb7185;
@@ -917,11 +915,12 @@
   box-shadow: 0 0 12px var(--primary-glow);
 }
 
-/* 幫誰付款：左組 A / 右組 B 無勾選方塊（就地切換，不整批重繪跳動） */
+/* 幫誰付款：左組 A / 右組 B 無勾選方塊 */
 .cd-split-groups-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
+  min-width: 0;
 }
 .cd-split-group-col {
   background: rgba(0, 0, 0, 0.22);
@@ -958,7 +957,6 @@
   user-select: none;
   overflow: hidden;
   min-width: 0;
-  box-sizing: border-box;
   transition: background 0.22s ease, border-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
   touch-action: manipulation;
 }
@@ -1007,31 +1005,22 @@
 }
 .cd-split-tile.selected .cd-split-tile-amt { opacity: 1; }
 .cd-split-custom-input {
-  width: 96px;
-  max-width: 48%;
+  width: 92px;
   min-width: 0;
   flex-shrink: 0;
-  padding: 5px 7px;
+  padding: 5px 8px;
   border-radius: 7px;
   background: rgba(0, 0, 0, 0.45);
   border: 1px solid var(--glass-border-light);
   color: #fff;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 800;
   text-align: right;
   outline: none;
   box-sizing: border-box;
-  transition: border-color 0.16s ease, background 0.16s ease;
 }
-.cd-split-custom-input::placeholder {
-  color: rgba(148, 163, 184, 0.55);
-  font-weight: 600;
-}
-.cd-split-custom-input:focus {
-  border-color: var(--primary);
-  background: rgba(0, 0, 0, 0.62);
-}
+.cd-split-custom-input:focus { border-color: var(--primary); background: rgba(0, 0, 0, 0.62); }
 
 .cd-quick-group-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .cd-quick-btn {
@@ -1061,28 +1050,25 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
+  flex-wrap: wrap;
 }
 .cd-split-status-bar.ok { border-color: rgba(74, 222, 128, 0.45); color: #4ade80; }
-.cd-split-status-bar.auto { border-color: rgba(56, 189, 248, 0.42); color: #7dd3fc; }
+.cd-split-status-bar.auto { border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
 .cd-split-status-bar.warn { border-color: rgba(251, 113, 133, 0.5); color: #fb7185; }
-
 .cd-apply-sum-btn {
-  padding: 4px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid rgba(56, 189, 248, 0.5);
+  border: 1px solid rgba(56, 189, 248, 0.55);
   background: rgba(56, 189, 248, 0.18);
   color: #e0f2fe;
-  font-family: var(--font-mono);
+  font-family: var(--font-main);
   font-size: 0.7rem;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s ease, transform 0.12s ease;
   touch-action: manipulation;
 }
-.cd-apply-sum-btn:hover { background: rgba(56, 189, 248, 0.3); }
 .cd-apply-sum-btn:active { transform: scale(0.95); }
 
 /* 還款異幣別提醒 */
@@ -1154,8 +1140,15 @@
   .cd-two-col { grid-template-columns: 1fr; }
 }
 
+/* 底部導覽列切換圖示微彈跳動畫 */
+@keyframes cdNavIconPop {
+  0%   { transform: scale(0.84) translateY(1px); }
+  55%  { transform: scale(1.12) translateY(-1px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
 /* =============================================================
-   手機端專屬緊湊佈局（V3.5 樣式 A：iOS 同心大圓角懸浮膠囊）
+   手機端專屬緊湊佈局（V3.5 樣式 A：iOS 懸浮膠囊＋滑動指示條）
 ============================================================= */
 @media (max-width: 900px) {
   #mobileChengduTopAnchor {
@@ -1168,7 +1161,7 @@
 
   .chengdu-workspace {
     padding-top: 0;
-    padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(130px + env(safe-area-inset-bottom, 0px));
     gap: 10px;
   }
 
@@ -1192,13 +1185,13 @@
   /* 手機版還款待結改單欄 */
   .cd-my-repay-grid { grid-template-columns: 1fr; gap: 8px; }
 
-  /* 手機版成員淨額列放大加寬，填滿視覺比例 */
+  /* 手機版成員淨額列 */
   .cd-card { padding: 13px 13px; border-radius: 15px; gap: 10px; }
   .cd-net-table { font-size: 0.84rem; }
   .cd-net-table th { padding: 7px 6px; font-size: 0.66rem; }
   .cd-net-table td { padding: 13px 6px; }
 
-  /* 手機版個人淨額膠囊（樣式 A：全圓角毛玻璃，浮於底部膠囊正上方） */
+  /* 樣式 A：手機版個人淨額膠囊（iOS 全圓角毛玻璃） */
   .cd-mobile-net-pill.active {
     display: flex;
     align-items: center;
@@ -1225,7 +1218,7 @@
   .cd-mobile-net-pill-label { color: var(--text-muted); font-weight: 700; font-family: var(--font-main); font-size: 0.74rem; }
   .cd-mobile-net-pill-right { display: flex; align-items: center; gap: 10px; font-weight: 900; }
 
-  /* 手機底部常駐毛玻璃導覽列（樣式 A：iOS 同心圓角懸浮膠囊） */
+  /* 樣式 A：手機底部常駐毛玻璃懸浮膠囊（含滑動高亮指示條） */
   .cd-mobile-bottom-nav.active {
     display: grid;
     grid-auto-flow: column;
@@ -1245,8 +1238,37 @@
     box-shadow:
       0 12px 34px rgba(0, 0, 0, 0.52),
       inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    isolation: isolate;
   }
+
+  /* 毛玻璃滑動高亮膠囊 */
+  .cd-bottom-nav-indicator {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: 0;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(56, 189, 248, 0.26), rgba(56, 189, 248, 0.14));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 0 0 0.5px rgba(56, 189, 248, 0.42),
+      0 4px 14px rgba(56, 189, 248, 0.18);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    will-change: transform, width;
+    transition:
+      transform 0.36s cubic-bezier(0.32, 0.72, 0, 1),
+      width 0.32s cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 0.18s ease;
+  }
+  .cd-bottom-nav-indicator.ready { opacity: 1; }
+  .cd-bottom-nav-indicator.no-anim { transition: none !important; }
+
   .cd-bottom-nav-btn {
+    position: relative;
+    z-index: 1;
     border: none;
     background: transparent;
     color: var(--text-muted);
@@ -1259,21 +1281,25 @@
     font-size: 0.65rem;
     font-weight: 800;
     cursor: pointer;
-    transition:
-      background 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-      color 0.18s ease,
-      transform 0.15s ease;
+    transition: color 0.22s ease, transform 0.15s ease;
     touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
-  .cd-bottom-nav-btn:active { transform: scale(0.95); }
-  .cd-bottom-nav-btn svg { width: 17px; height: 17px; }
+  .cd-bottom-nav-btn:active { transform: scale(0.93); }
+  .cd-bottom-nav-btn svg {
+    width: 17px;
+    height: 17px;
+    transition: transform 0.22s ease;
+  }
   .cd-bottom-nav-btn.active {
-    background: rgba(56, 189, 248, 0.2);
-    box-shadow: inset 0 0 0 0.5px rgba(56, 189, 248, 0.35);
+    background: transparent;
     color: var(--primary);
   }
+  .cd-bottom-nav-btn.active.pop-anim svg {
+    animation: cdNavIconPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
 
-  /* 手機版新增賬單：垂直置中、間距寬鬆、底部常駐毛玻璃確認欄 */
+  /* 手機版新增賬單：垂直置中、底部常駐毛玻璃確認欄 */
   #cdExpenseModalBackdrop {
     padding: 14px 12px;
     align-items: center;
@@ -1324,7 +1350,7 @@
   .cd-calc-kbd-hint { display: none; }
   .cd-calc-key { height: 36px; font-size: 0.84rem; }
 
-  /* 手機版付款人自動收合（3/4 付款人 + 1/4 更改按鈕） */
+  /* 手機版付款人自動收合 */
   .cd-payer-collapsed-bar {
     display: grid;
     grid-template-columns: 3fr 1fr;
@@ -1378,27 +1404,18 @@
   .cd-payer-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-top: 8px; }
   .cd-payer-chip { height: 38px; }
 
-  /* 分攤對象（均分維持雙欄；自訂金額自動轉單欄防裁切） */
+  /* 修復手機版「自訂金額」右半被截斷：切為單欄滿寬佈局 */
   .cd-split-groups-grid { gap: 8px; }
-  .cd-split-group-col { padding: 8px; gap: 6px; }
-  .cd-split-tile { padding: 9px 10px 9px 12px; }
-
   .cd-split-groups-grid.is-custom-mode {
     grid-template-columns: 1fr;
     gap: 8px;
   }
-  .cd-split-groups-grid.is-custom-mode .cd-split-group-col {
-    width: 100%;
-    padding: 9px;
-  }
-  .cd-split-groups-grid.is-custom-mode .cd-split-tile {
-    width: 100%;
-    padding: 9px 10px 9px 13px;
-  }
+  .cd-split-group-col { padding: 8px; gap: 6px; }
+  .cd-split-tile { padding: 9px 10px 9px 12px; }
   .cd-split-groups-grid.is-custom-mode .cd-split-custom-input {
-    width: 124px;
-    max-width: 48%;
-    padding: 6px 8px;
+    width: 120px;
+    max-width: 46%;
     font-size: 0.86rem;
+    padding: 6px 9px;
   }
 }
