@@ -1584,7 +1584,11 @@
         return;
       }
     }
-
+    // ← 貼在 const now = Date.now(); 正上方
+    const btn = document.getElementById('btnSaveCdExp');
+    if (btn?.disabled) return;
+    if (btn) { btn.disabled = true; btn.textContent = '儲存中...'; btn.style.opacity = '0.6'; }
+    try {
     const now = Date.now();
     await commitCdMutation(() => {
       if (cdForm.editingId) {
@@ -1613,7 +1617,9 @@
     document.getElementById('cdExpenseModalBackdrop').classList.remove('active');
     showToast(cdForm.editingId ? '已更新賬單' : '已新增賬單');
   }
-
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '儲存賬單'; btn.style.opacity = ''; }
+    }
   function deleteExpense(id) {
     const exp = cdData.expenses.find(e => e.id === id);
     if (!exp) return;
@@ -1688,7 +1694,10 @@
     const note   = document.getElementById('cdRepayNote').value.trim();
     if (fromId === toId) { showToast('還款人與收款人不可相同'); return; }
     if (amount <= 0) { showToast('請輸入大於 0 的還款金額'); return; }
-
+    const btn = document.getElementById('btnSaveCdRepay');
+    if (btn?.disabled) return;
+    if (btn) { btn.disabled = true; btn.textContent = '儲存中...'; btn.style.opacity = '0.6'; }
+    try {
     const now = Date.now();
     await commitCdMutation(() => {
       const newId = 'rep_' + now + '_' + Math.random().toString(36).slice(2, 6);
@@ -1702,7 +1711,9 @@
     document.getElementById('cdRepayModalBackdrop').classList.remove('active');
     showToast('已記錄還款');
   }
-
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '確認還款'; btn.style.opacity = ''; }
+    }
   function deleteRepayment(id) {
     const rep = cdData.repayments.find(r => r.id === id);
     if (!rep) return;
